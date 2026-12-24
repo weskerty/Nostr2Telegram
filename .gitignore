@@ -1,0 +1,7 @@
+.env
+secret.key
+relays*.csv
+nostr2telegram
+Nostr2Telegram
+*.exe
+dist/
