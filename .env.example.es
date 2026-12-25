@@ -3,21 +3,15 @@
 # Token del bot, lo da @BotFather.
 TELEGRAM_BOT_TOKEN=
 
-# Grupo de Telegram a unir. Para un solo tema del grupo agregar /tema: -1001234567890/45
-TELEGRAM_CHAT=
-
-# Zonas de bitchat (geohash) a unir, separadas por coma: 6e,6g
-NOSTR_GEOHASHES=
+# Que se une: zonas de bitchat (geohash) <> grupo de Telegram. Para un solo tema del grupo agregar /tema: 6e,6g <> -1001234567890/45 . La flecha es el sentido: <> ida y vuelta, > solo de Nostr a Telegram, < solo de Telegram a Nostr. Para mas puentes agregar lineas BRIDGE_2=, BRIDGE_3=... Cada zona puede estar en uno solo.
+BRIDGE_1=
 
 # Idioma de los avisos que se escriben en los chats: en o es
 BRIDGE_LANGUAGE=es
 
 ### QUE PASA POR EL PUENTE (1 = si, 0 = no)
 
-# Enviar los mensajes de Nostr a Telegram. Con 0 el puente solo va de Telegram a Nostr.
-NOSTR_TO_TELEGRAM=1
-
-# Copiar tambien los mensajes entre las zonas de arriba. Necesita NOSTR_TO_TELEGRAM=1.
+# Copiar tambien los mensajes entre las zonas de un mismo puente (no con <).
 LINK_GEOHASHES=1
 
 # Mensajes de Telegram con enlaces: 1 = enviarlos a Nostr, 0 = descartarlos.
@@ -76,11 +70,14 @@ SKIP_OLDER_THAN_MINUTES=60
 
 ### AVANZADO, normalmente se deja asi
 
-# Vacio = los mismos relays que usan las apps de bitchat para cada zona (recomendado). O una lista propia: wss://a.com,wss://b.com
+# Vacio = los mismos relays que usan las apps de bitchat para cada zona (recomendado). O una lista propia: wss://a.com,wss://b.com . Con + adelante se suma a los de siempre: +wss://a.com
 NOSTR_RELAYS=
 
 # Secreto del que sale la identidad fija de cada autor en Nostr. Vacio = se crea y se guarda en secret.key. Si cambia, todos aparecen como usuarios nuevos.
 NOSTR_KEY_SECRET=
+
+# start.sh busca una version nueva cada vez que arranca y la instala. 0 = no actualizar nunca.
+AUTO_UPDATE=1
 
 # Carpeta de secret.key y de las listas de relays.
 DATA_DIR=.

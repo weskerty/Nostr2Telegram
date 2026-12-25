@@ -51,7 +51,11 @@ cp "$(go env GOROOT)/LICENSE" "$O/LICENSES/go/go.txt" 2>/dev/null || curl -fsSL 
 cp LICENSES/*.txt "$O/LICENSES/"
 cp start.sh README.md LICENSE .env.example .env.example.es nostr2telegram.service "$O/"
 chmod 755 "$O/start.sh"
-rm -f dist/Nostr2Telegram.zip
+echo "${GITHUB_REF_NAME:-$(git describe --tags --always)}" > "$O/VERSION"
+rm -f dist/Nostr2Telegram.*
 (cd "$T" && zip -qr9 a.zip Nostr2Telegram)
 mv "$T/a.zip" dist/Nostr2Telegram.zip
+tar cf "$T/a.tar" -C "$T" --owner=0 --group=0 --exclude=Nostr2Telegram/VERSION Nostr2Telegram
+tar rf "$T/a.tar" -C "$T" --owner=0 --group=0 Nostr2Telegram/VERSION
+gzip -9 < "$T/a.tar" > dist/Nostr2Telegram.tar.gz
 ls -l dist

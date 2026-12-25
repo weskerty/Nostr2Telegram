@@ -109,6 +109,13 @@ func relaysDe(c *Conf) (map[string][]string, error) {
 			}
 		}
 	}
+	for _, z := range c.zonas {
+		for _, x := range c.sumar {
+			if !slices.Contains(r[z], x) {
+				r[z] = append(r[z], x)
+			}
+		}
+	}
 	if len(r) == 0 {
 		return nil, errors.New("no relay list; set NOSTR_RELAYS")
 	}

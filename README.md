@@ -1,6 +1,6 @@
 # Nostr2Telegram
 
-Bridge between a Telegram group (or one topic of it) and [bitchat](https://github.com/permissionlesstech/bitchat) location channels, which live on Nostr. People in the group and people in bitchat talk to each other.
+Bridge between Telegram groups (or single topics of them) and [bitchat](https://github.com/permissionlesstech/bitchat) location channels, which live on Nostr. People in the group and people in bitchat talk to each other. One bot can run many bridges.
 
 With [matterbridge](https://github.com/matterbridge-org/matterbridge) in the same Telegram group, WhatsApp, Discord, Matrix and others can join too.
 
@@ -16,6 +16,8 @@ sh start.sh
 ```
 
 The first time it asks for the bot token, the group and the bitchat channels, and saves them in `.env`. After that it starts directly.
+
+Every time it starts it also installs the newest version, keeping your settings. To turn that off, set `AUTO_UPDATE=0` in `.env`.
 
 Works on Linux (PC and ARM, such as Raspberry Pi) and on Windows with [Git Bash](https://git-scm.com/downloads). Without Git Bash, open `bin\windows-amd64\nostr2telegram.exe`; its `.env` is then saved in that folder.
 
@@ -40,9 +42,23 @@ ExtractNicks=[ ["^YourBotUsername$", '^(🅽 .+?#[0-9a-f]{4}): ?'] ]
 - Uses the same relays the bitchat apps use for each channel.
 - Drops bot commands, and optionally links, words or authors.
 
+## Several bridges
+
+One line per bridge in `.env`. Geohashes on the left, Telegram group on the right, with `/topic` for a single topic:
+
+```sh
+BRIDGE_1=6e,6g <> -1001234567890/45
+BRIDGE_2=6ex0 <> -1001234567890/46
+BRIDGE_3=dr5 > -1009876543210
+```
+
+- `<>` both ways, `>` only Nostr to Telegram, `<` only Telegram to Nostr.
+- Geohashes on the same line are also joined to each other (`LINK_GEOHASHES`).
+- Each geohash can be in only one bridge.
+
 ## Settings
 
-Everything is in `.env`, with an explanation next to each setting: see [.env.example](.env.example). Restart after changing it. Settings can also be passed as options, for example `sh start.sh --max-file-mb 5`, except the two secrets, because other users of the computer could see them.
+Everything is in `.env`, with an explanation next to each setting: see [.env.example](.env.example). Restart after changing it. Settings can also be passed as options, for example `sh start.sh --max-file-mb 5`, except `AUTO_UPDATE`, `BRIDGE_2` and above, and the two secrets, because other users of the computer could see those.
 
 Keep `secret.key`: the identity of every author comes from it.
 
@@ -55,7 +71,7 @@ Keep `secret.key`: the identity of every author comes from it.
 
 ## Run as a service
 
-`nostr2telegram.service` is a locked-down systemd unit for Linux PC:
+`nostr2telegram.service` is a locked-down systemd unit for Linux:
 
 ```sh
 sudo useradd -r -s /usr/sbin/nologin nostr2telegram

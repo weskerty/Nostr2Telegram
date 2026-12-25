@@ -232,10 +232,10 @@ func bajar(h *http.Client, u string, tope int64) ([]byte, error) {
 	return b.Bytes(), err
 }
 
-func (t *TG) mandar(c *Conf, html string, resp int64, tipo, arch string, datos []byte) (int64, error) {
-	d := M{"chat_id": c.chat}
-	if c.tema != 0 {
-		d["message_thread_id"] = c.tema
+func (t *TG) mandar(u *Union, html string, resp int64, tipo, arch string, datos []byte) (int64, error) {
+	d := M{"chat_id": u.chat}
+	if u.tema != 0 {
+		d["message_thread_id"] = u.tema
 	}
 	if resp != 0 {
 		d["reply_parameters"] = M{"message_id": resp, "allow_sending_without_reply": true}

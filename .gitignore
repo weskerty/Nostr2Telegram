@@ -5,3 +5,6 @@ nostr2telegram
 Nostr2Telegram
 *.exe
 dist/
+bin/
+VERSION
+update.tgz

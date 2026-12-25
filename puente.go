@@ -34,6 +34,7 @@ var (
 type Reg struct {
 	nombre, pub, texto string
 	tg                 int64
+	u                  *Union
 	ev                 map[string]string
 }
 
@@ -69,12 +70,12 @@ type Puente struct {
 	vistos map[string]bool
 	orden  []string
 	cubos  map[string]*Cubo
-	total  Cubo
+	total  map[int64]*Cubo
 	enviar sync.WaitGroup
 }
 
 func nuevoPuente(c *Conf) (*Puente, error) {
-	p := &Puente{c: c, pool: nostr.NewPool(), mios: map[string]bool{}, vistos: map[string]bool{}, cubos: map[string]*Cubo{}}
+	p := &Puente{c: c, pool: nostr.NewPool(), mios: map[string]bool{}, vistos: map[string]bool{}, cubos: map[string]*Cubo{}, total: map[int64]*Cubo{}}
 	p.t = &TG{strings.TrimRight(c.S("TELEGRAM_API_URL"), "/"), c.S("TELEGRAM_BOT_TOKEN"), &http.Client{}}
 	p.pool.StartPenaltyBox()
 	var err error
@@ -93,7 +94,10 @@ func nuevoPuente(c *Conf) (*Puente, error) {
 		err = p.t.llamar("getMe", M{}, &yo, 20*time.Second)
 		if err == nil {
 			p.yo = yo.ID
-			log.Printf("Bot @%s, geohashes %s, Nostr to Telegram: %s", yo.User, strings.Join(c.zonas, ","), c.S("NOSTR_TO_TELEGRAM"))
+			log.Printf("Bot @%s", yo.User)
+			for _, u := range c.uniones {
+				log.Printf("%s: %s", u.cual, c.S(u.cual))
+			}
 			if !yo.Lee {
 				log.Print("Warning: Group Privacy is on; unless the bot is an admin it cannot see the messages")
 			}
@@ -112,11 +116,7 @@ func nuevoPuente(c *Conf) (*Puente, error) {
 }
 
 func (p *Puente) correr() {
-	if p.c.B("NOSTR_TO_TELEGRAM") {
-		for _, z := range p.c.zonas {
-			go p.escuchar(z)
-		}
-	}
+	p.escucharTodo()
 	p.leerTG(nil)
 }
 
@@ -169,12 +169,31 @@ func (p *Puente) leerTG(parar <-chan struct{}) {
 	}
 }
 
-func (p *Puente) sirve(m *Msg) bool {
+func (p *Puente) escucharTodo() {
+	for _, u := range p.c.uniones {
+		if u.aTG {
+			for _, z := range u.zonas {
+				go p.escuchar(u, z)
+			}
+		}
+	}
+}
+
+func (p *Puente) union(m *Msg) *Union {
 	tema := int64(0)
 	if m.EnT {
 		tema = m.Tema
 	}
-	return m.Chat.ID == p.c.chat && tema == p.c.tema && (m.From == nil || m.From.ID != p.yo) &&
+	for _, u := range p.c.uniones {
+		if u.aNostr && m.Chat.ID == u.chat && tema == u.tema {
+			return u
+		}
+	}
+	return nil
+}
+
+func (p *Puente) sirve(m *Msg) bool {
+	return p.union(m) != nil && (m.From == nil || m.From.ID != p.yo) &&
 		time.Since(time.Unix(m.Date, 0)) < time.Duration(p.c.N("SKIP_OLDER_THAN_MINUTES"))*time.Minute
 }
 
@@ -238,7 +257,7 @@ func resumen(m *Msg, txt string) string {
 	return ""
 }
 
-func (p *Puente) citado(m *Msg) (nom, frag string, r *Reg) {
+func (p *Puente) citado(u *Union, m *Msg) (nom, frag string, r *Reg) {
 	q := m.Reply
 	if q == nil || m.EnT && q.ID == m.Tema {
 		return "", "", nil
@@ -248,7 +267,7 @@ func (p *Puente) citado(m *Msg) (nom, frag string, r *Reg) {
 	if m.Quote != nil && m.Quote.Text != "" {
 		frag = limpiar(m.Quote.Text)
 	}
-	if r = p.buscar(func(r *Reg) bool { return r.tg == q.ID }); r != nil {
+	if r = p.buscar(func(r *Reg) bool { return r.u == u && r.tg == q.ID }); r != nil {
 		return r.nombre + "#" + r.pub[60:], frag, r
 	}
 	switch {
@@ -268,6 +287,7 @@ func (p *Puente) ignorado(nom, txt string) bool {
 
 func (p *Puente) aNostr(ms []*Msg) {
 	m := ms[0]
+	u := p.union(m)
 	id, nom, txt := autor(m)
 	for _, x := range ms[1:] {
 		if _, _, t := autor(x); txt == "" && t != "" {
@@ -305,8 +325,8 @@ func (p *Puente) aNostr(ms []*Msg) {
 		if x.Sticker == nil {
 			s += " " + nombreArch(a.Name)
 		}
-		if u, t := p.alojar(a, k); u != "" {
-			s = ico + " " + u
+		if l, t := p.alojar(a, k); l != "" {
+			s = ico + " " + l
 			if len(ms) == 1 && txt == "" {
 				tags = t
 			}
@@ -323,15 +343,15 @@ func (p *Puente) aNostr(ms []*Msg) {
 		nom = nombre(n)
 	}
 	pie := strings.Join(arch, "\n")
-	cn, cf, cr := p.citado(m)
+	cn, cf, cr := p.citado(u, m)
 	cab := citar(cn, dejarEnlaces(cf, 0, p.c.T("(link)", "(enlace)")), "")
 	txt = dejarEnlaces(txt, 2-len(reEnlace.FindAllString(pie, -1)), p.c.T("(link)", "(enlace)"))
 	txt = cortar(txt, max(p.c.maxTexto-len([]rune(cab))-len([]rune(pie)), 20))
 	cuerpo := strings.TrimSpace(txt + "\n" + pie)
-	r := &Reg{nombre: nom, texto: cuerpo, tg: m.ID, ev: map[string]string{}}
+	r := &Reg{nombre: nom, texto: cuerpo, tg: m.ID, u: u, ev: map[string]string{}}
 	r.pub = pub
 	evs := map[string]nostr.Event{}
-	for _, z := range p.c.zonas {
+	for _, z := range u.zonas {
 		t := slices.Clone(tags)
 		if cr != nil && cr.ev[z] != "" {
 			t = append(t, nostr.Tag{"e", cr.ev[z]})
@@ -406,11 +426,11 @@ func (p *Puente) alojar(a *Arch, k nostr.SecretKey) (string, nostr.Tags) {
 	return "", nil
 }
 
-func (p *Puente) escuchar(z string) {
+func (p *Puente) escuchar(u *Union, z string) {
 	f := nostr.Filter{Kinds: []nostr.Kind{20000}, Tags: nostr.TagMap{"g": {z}}, Since: nostr.Now()}
 	for {
 		for e := range p.pool.SubscribeMany(context.Background(), slices.Clone(p.rel[z]), f, nostr.SubscriptionOptions{}) {
-			p.aTG(z, e.Event)
+			p.aTG(u, z, e.Event)
 		}
 		time.Sleep(10 * time.Second)
 		f.Since = nostr.Now()
@@ -424,7 +444,7 @@ func etiqueta(ev nostr.Event, k string) string {
 	return ""
 }
 
-func (p *Puente) admitir(ev nostr.Event) bool {
+func (p *Puente) admitir(chat int64, ev nostr.Event) bool {
 	id, pub, ya := ev.ID.Hex(), ev.PubKey.Hex(), time.Now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -442,18 +462,21 @@ func (p *Puente) admitir(ev nostr.Event) bool {
 	if p.cubos[pub] == nil {
 		p.cubos[pub] = &Cubo{}
 	}
+	if p.total[chat] == nil {
+		p.total[chat] = &Cubo{}
+	}
 	n := float64(p.c.N("MAX_PER_MINUTE_TO_TELEGRAM"))
-	return p.cubos[pub].pasa(6, 0.1, ya) && p.total.pasa(n, n/60, ya)
+	return p.cubos[pub].pasa(6, 0.1, ya) && p.total[chat].pasa(n, n/60, ya)
 }
 
-func (p *Puente) aTG(z string, ev nostr.Event) {
+func (p *Puente) aTG(u *Union, z string, ev nostr.Event) {
 	d := time.Since(ev.CreatedAt.Time())
 	txt := limpiar(ev.Content)
 	nom := nombre(etiqueta(ev, "n"))
 	link := p.c.media.FindString(txt)
 	esArch := link != "" || etiqueta(ev, "x") != "" && etiqueta(ev, "file-type") != ""
 	if ev.Kind != 20000 || etiqueta(ev, "g") != z || d > 10*time.Minute || d < -10*time.Minute || txt == "" ||
-		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && reEnlace.MatchString(txt) || !p.admitir(ev) {
+		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && reEnlace.MatchString(txt) || !p.admitir(u.chat, ev) {
 		return
 	}
 	id, pub := ev.ID.Hex(), ev.PubKey.Hex()
@@ -461,12 +484,12 @@ func (p *Puente) aTG(z string, ev nostr.Event) {
 	var resp *Reg
 	if m := reCita.FindStringSubmatch(txt); m != nil {
 		cuerpo = m[3]
-		if resp = p.original(m[1], m[2]); resp == nil || resp.tg == 0 {
+		if resp = p.original(u, m[1], m[2]); resp == nil || resp.tg == 0 {
 			cita = "↪ " + cortar(reSufijo.ReplaceAllString(m[1], ""), 24) + ": " + cortar(m[2], 80) + "\n"
 		}
 	}
 	if e := etiqueta(ev, "e"); e != "" {
-		if r := p.buscar(func(r *Reg) bool { return slices.Contains(valores(r.ev), e) }); r != nil && r.tg != 0 {
+		if r := p.buscar(func(r *Reg) bool { return r.u == u && slices.Contains(valores(r.ev), e) }); r != nil && r.tg != 0 {
 			resp, cita = r, ""
 		}
 	}
@@ -490,10 +513,10 @@ func (p *Puente) aTG(z string, ev nostr.Event) {
 	if datos != nil {
 		cuerpo = cortar(cuerpo, 800)
 	}
-	r := &Reg{nombre: nom, pub: pub, texto: strings.TrimSpace(aviso + " " + cuerpo), ev: map[string]string{z: id}}
+	r := &Reg{nombre: nom, pub: pub, texto: strings.TrimSpace(aviso + " " + cuerpo), u: u, ev: map[string]string{z: id}}
 	if p.c.B("LINK_GEOHASHES") {
 		k, _ := p.clave("x:" + pub)
-		for _, o := range p.c.zonas {
+		for _, o := range u.zonas {
 			if o == z {
 				continue
 			}
@@ -528,7 +551,7 @@ func (p *Puente) aTG(z string, ev nostr.Event) {
 		if datos == nil {
 			s = strings.TrimSpace(aviso + "\n" + cuerpo)
 		}
-		if r.tg, err = p.t.mandar(p.c, pre+" "+h(cita+s), a, tipo, na, datos); err == nil {
+		if r.tg, err = p.t.mandar(u, pre+" "+h(cita+s), a, tipo, na, datos); err == nil {
 			break
 		}
 		e, ok := errors.AsType[*errTG](err)
@@ -555,14 +578,14 @@ func valores(m map[string]string) (r []string) {
 	return r
 }
 
-func (p *Puente) original(quien, frag string) *Reg {
+func (p *Puente) original(u *Union, quien, frag string) *Reg {
 	frag = strings.ToLower(strings.TrimSuffix(unaLinea(frag), "…"))
 	suf := ""
 	if reSufijo.MatchString(quien) {
 		suf, quien = strings.ToLower(quien[len(quien)-4:]), quien[:len(quien)-5]
 	}
 	return p.buscar(func(r *Reg) bool {
-		return strings.EqualFold(r.nombre, unaLinea(quien)) && (suf == "" || strings.HasSuffix(r.pub, suf)) && strings.Contains(strings.ToLower(unaLinea(r.texto)), frag)
+		return r.u == u && strings.EqualFold(r.nombre, unaLinea(quien)) && (suf == "" || strings.HasSuffix(r.pub, suf)) && strings.Contains(strings.ToLower(unaLinea(r.texto)), frag)
 	})
 }
 

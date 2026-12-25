@@ -148,7 +148,7 @@ func armar(t *testing.T, cfg ...string) *banco {
 	sr, st := httptest.NewServer(r), httptest.NewServer(f)
 	t.Setenv("TELEGRAM_BOT_TOKEN", "T")
 	cfg = append([]string{"--bridge-language", "es"}, cfg...)
-	c, err := leerConf(append([]string{"--telegram-chat", "-100/7", "--nostr-geohashes", "6e,6g", "--data-dir", t.TempDir(), "--telegram-api-url", st.URL, "--upload-servers", st.URL + "/roto," + st.URL + "/api/upload",
+	c, err := leerConf(append([]string{"--bridge-1", "6e,6g <> -100/7", "--data-dir", t.TempDir(), "--telegram-api-url", st.URL, "--upload-servers", st.URL + "/roto," + st.URL + "/api/upload",
 		"--nostr-relays", "ws" + strings.TrimPrefix(sr.URL, "http")}, cfg...))
 	if err != nil {
 		t.Fatal(err)
@@ -157,15 +157,18 @@ func armar(t *testing.T, cfg ...string) *banco {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.B("NOSTR_TO_TELEGRAM") {
-		for _, z := range c.zonas {
-			go p.escuchar(z)
+	n := 0
+	for _, u := range c.uniones {
+		if u.aTG {
+			n += len(u.zonas)
 		}
+	}
+	if p.escucharTodo(); n > 0 {
 		for range 100 {
 			r.mu.Lock()
-			n := len(r.subs)
+			k := len(r.subs)
 			r.mu.Unlock()
-			if n == 2 {
+			if k == n {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)
@@ -312,7 +315,7 @@ func TestFiltrosIda(t *testing.T) {
 }
 
 func TestVuelta(t *testing.T) {
-	b := armar(t, "--nostr-to-telegram", "1")
+	b := armar(t)
 	b.wa(1, "Juan", "quien va?", "")
 	o := b.zona(b.esperar(2), "6g")[0]
 	n := deNostr("6g", "<b>Beto</b>", "> @🆆 Juan#"+o.PubKey.Hex()[60:]+": quien va?\nyo & vos", nil)
@@ -350,14 +353,14 @@ func TestVuelta(t *testing.T) {
 }
 
 func TestVueltaApagada(t *testing.T) {
-	b := armar(t, "--nostr-to-telegram", "0")
+	b := armar(t, "--bridge-1", "6e,6g < -100/7")
 	b.r.entrar(deNostr("6e", "z", "hola", nil))
 	b.salidas(0)
 	b.esperar(1)
 }
 
 func TestTope(t *testing.T) {
-	b := armar(t, "--nostr-to-telegram", "1", "--link-geohashes", "0", "--max-per-minute-to-telegram", "5")
+	b := armar(t, "--link-geohashes", "0", "--max-per-minute-to-telegram", "5")
 	for i := range 20 {
 		b.r.entrar(deNostr("6e", fmt.Sprint("n", i), fmt.Sprint("texto ", i), nil))
 	}
@@ -421,7 +424,7 @@ func TestMediaVuelta(t *testing.T) {
 		io.WriteString(w, png)
 	}))
 	defer s.Close()
-	b := armar(t, "--nostr-to-telegram", "1", "--send-files-to-telegram", "1", "--download-hosts", strings.TrimPrefix(s.URL, "https://"))
+	b := armar(t, "--send-files-to-telegram", "1", "--download-hosts", strings.TrimPrefix(s.URL, "https://"))
 	b.p.t.h.Transport = s.Client().Transport
 	b.r.entrar(deNostr("6e", "a", "mira "+s.URL+"/a.png", nil))
 	x := b.zona(b.esperar(2), "6g")[0]

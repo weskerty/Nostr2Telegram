@@ -9,7 +9,7 @@ Type=simple
 User=nostr2telegram
 Group=nostr2telegram
 WorkingDirectory=/opt/nostr2telegram
-ExecStart=/opt/nostr2telegram/bin/linux-amd64/nostr2telegram
+ExecStart=/bin/sh /opt/nostr2telegram/start.sh
 Environment=GOMEMLIMIT=100MiB
 Restart=always
 RestartSec=30

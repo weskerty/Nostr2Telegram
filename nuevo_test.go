@@ -11,7 +11,7 @@ import (
 func TestPlantilla(t *testing.T) {
 	for _, es := range []bool{false, true} {
 		r := t.TempDir() + "/.env"
-		s := plantilla(es, map[string]string{"TELEGRAM_CHAT": "-1/2"})
+		s := plantilla(es, map[string]string{"BRIDGE_1": "6e <> -1/2", "BRIDGE_10": "6g > -3", "BRIDGE_2": "6s < -4"})
 		os.WriteFile(r, []byte(s), 0o600)
 		m, err := leerEnv(r)
 		if err != nil {
@@ -23,11 +23,11 @@ func TestPlantilla(t *testing.T) {
 				continue
 			}
 			n++
-			if v, ok := m[o.k]; !ok || v != o.def && o.k != "TELEGRAM_CHAT" || o.en == "" || o.es == "" {
+			if v, ok := m[o.k]; !ok || v != o.def && o.k != "BRIDGE_1" || o.en == "" || o.es == "" {
 				t.Fatal(o.k, v)
 			}
 		}
-		if len(m) != n || m["TELEGRAM_CHAT"] != "-1/2" {
+		if len(m) != n+2 || m["BRIDGE_1"] != "6e <> -1/2" || strings.Index(s, "BRIDGE_2=6s < -4\nBRIDGE_10=6g > -3\n\n") < 0 {
 			t.Fatal(len(m), n)
 		}
 		f := map[bool]string{false: ".env.example", true: ".env.example.es"}[es]
@@ -42,7 +42,7 @@ func TestPlantilla(t *testing.T) {
 
 func TestConfigurar(t *testing.T) {
 	b := armar(t)
-	b.p.c.chat = 1
+	b.p.c.uniones[0].chat = 1
 	f := b.t
 	f.mu.Lock()
 	f.cola = nil
@@ -50,12 +50,12 @@ func TestConfigurar(t *testing.T) {
 	t.Setenv("TELEGRAM_API_URL", b.p.t.url)
 	r := t.TempDir() + "/.env"
 	var o bytes.Buffer
-	if err := configurar(r, strings.NewReader("2\nmalo\nT\nxx\n-100/7\n6A\n6E, 6g\nn\n"), &o); err != nil {
+	if err := configurar(r, strings.NewReader("2\nmalo\nT\nxx\n-100/7\n6A\n6E, 6g\n\ns\n-100/7\n6s\n1\n-200\n6s\n2\nn\n"), &o); err != nil {
 		t.Fatal(err, o.String())
 	}
 	m, _ := leerEnv(r)
 	i, _ := os.Stat(r)
-	if m["TELEGRAM_BOT_TOKEN"] != "T" || m["TELEGRAM_CHAT"] != "-100/7" || m["NOSTR_GEOHASHES"] != "6e,6g" || m["NOSTR_TO_TELEGRAM"] != "0" || m["BRIDGE_LANGUAGE"] != "es" || runtime.GOOS != "windows" && i.Mode().Perm() != 0o600 {
+	if m["TELEGRAM_BOT_TOKEN"] != "T" || m["BRIDGE_1"] != "6e,6g <> -100/7" || m["BRIDGE_2"] != "6s > -200" || m["BRIDGE_LANGUAGE"] != "es" || runtime.GOOS != "windows" && i.Mode().Perm() != 0o600 {
 		t.Fatal(m, o.String())
 	}
 	if configurar(t.TempDir()+"/x", strings.NewReader("1\n"), &o) == nil {
