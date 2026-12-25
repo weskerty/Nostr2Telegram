@@ -79,7 +79,7 @@ NOSTR_KEY_SECRET=
 # start.sh busca una version nueva cada vez que arranca y la instala. 0 = no actualizar nunca.
 AUTO_UPDATE=1
 
-# Carpeta de secret.key y de las listas de relays.
+# Carpeta de secret.key, blocked.txt y de las listas de relays.
 DATA_DIR=.
 
 # Servidor de la API de Telegram.

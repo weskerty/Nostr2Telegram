@@ -71,6 +71,9 @@ type Puente struct {
 	orden  []string
 	cubos  map[string]*Cubo
 	total  map[int64]*Cubo
+	user   string
+	bloqs  []Bloq
+	rutaB  string
 	enviar sync.WaitGroup
 }
 
@@ -85,6 +88,9 @@ func nuevoPuente(c *Conf) (*Puente, error) {
 	if p.rel, err = relaysDe(c); err != nil {
 		return nil, err
 	}
+	if err = p.leerBloqueos(); err != nil {
+		return nil, err
+	}
 	for i := 0; ; i++ {
 		var yo struct {
 			ID   int64  `json:"id"`
@@ -93,7 +99,7 @@ func nuevoPuente(c *Conf) (*Puente, error) {
 		}
 		err = p.t.llamar("getMe", M{}, &yo, 20*time.Second)
 		if err == nil {
-			p.yo = yo.ID
+			p.yo, p.user = yo.ID, yo.User
 			log.Printf("Bot @%s", yo.User)
 			for _, u := range c.uniones {
 				log.Printf("%s: %s", u.cual, c.S(u.cual))
@@ -154,7 +160,7 @@ func (p *Puente) leerTG(parar <-chan struct{}) {
 			soltar()
 		}
 		for _, m := range ms {
-			if !p.sirve(m) {
+			if p.mandato(m) || !p.sirve(m) {
 				continue
 			}
 			if len(alb) > 0 && alb[0].Grupo != m.Grupo {
@@ -476,7 +482,8 @@ func (p *Puente) aTG(u *Union, z string, ev nostr.Event) {
 	link := p.c.media.FindString(txt)
 	esArch := link != "" || etiqueta(ev, "x") != "" && etiqueta(ev, "file-type") != ""
 	if ev.Kind != 20000 || etiqueta(ev, "g") != z || d > 10*time.Minute || d < -10*time.Minute || txt == "" ||
-		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && reEnlace.MatchString(txt) || !p.admitir(u.chat, ev) {
+		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && reEnlace.MatchString(txt) ||
+		p.bloqueado(u.chat, ev.PubKey.Hex(), nom+"#"+ev.PubKey.Hex()[60:]) || !p.admitir(u.chat, ev) {
 		return
 	}
 	id, pub := ev.ID.Hex(), ev.PubKey.Hex()

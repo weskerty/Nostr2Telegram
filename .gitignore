@@ -1,5 +1,6 @@
 .env
 secret.key
+blocked.txt*
 relays*.csv
 nostr2telegram
 Nostr2Telegram

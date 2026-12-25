@@ -46,7 +46,7 @@ var opts = []Opt{
 	{"NOSTR_RELAYS", "", "Empty = the same relays the bitchat apps use for each geohash (recommended). Or your own list: wss://a.com,wss://b.com . With + in front it is added to the usual ones: +wss://a.com", "Vacio = los mismos relays que usan las apps de bitchat para cada zona (recomendado). O una lista propia: wss://a.com,wss://b.com . Con + adelante se suma a los de siempre: +wss://a.com"},
 	{"NOSTR_KEY_SECRET", "", "Secret from which every author gets a fixed Nostr identity. Empty = created and saved in secret.key. If it changes, everyone shows up as a new user.", "Secreto del que sale la identidad fija de cada autor en Nostr. Vacio = se crea y se guarda en secret.key. Si cambia, todos aparecen como usuarios nuevos."},
 	{"AUTO_UPDATE", "1", "start.sh looks for a new version every time it starts and installs it. 0 = never update.", "start.sh busca una version nueva cada vez que arranca y la instala. 0 = no actualizar nunca."},
-	{"DATA_DIR", ".", "Folder for secret.key and the relay lists.", "Carpeta de secret.key y de las listas de relays."},
+	{"DATA_DIR", ".", "Folder for secret.key, blocked.txt and the relay lists.", "Carpeta de secret.key, blocked.txt y de las listas de relays."},
 	{"TELEGRAM_API_URL", "https://api.telegram.org", "Telegram API server.", "Servidor de la API de Telegram."},
 }
 

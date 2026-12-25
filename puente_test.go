@@ -112,6 +112,12 @@ func (f *tgFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "datos")
 	case m == "getMe":
 		io.WriteString(w, `{"ok":true,"result":{"id":99,"username":"p","can_read_all_group_messages":true}}`)
+	case m == "getChatMember":
+		s := "member"
+		if strings.Contains(string(b), `"user_id":1}`) {
+			s = "administrator"
+		}
+		fmt.Fprintf(w, `{"ok":true,"result":{"status":"%s"}}`, s)
 	case m == "getFile":
 		io.WriteString(w, `{"ok":true,"result":{"file_path":"a/b.jpg"}}`)
 	case m == "getUpdates":

@@ -41,6 +41,7 @@ ExtractNicks=[ ["^YourBotUsername$", '^(🅽 .+?#[0-9a-f]{4}): ?'] ]
 - Photos, videos, audio and stickers are uploaded and sent as a link, because bitchat channels only carry text. Animated stickers become animated WebP.
 - Uses the same relays the bitchat apps use for each channel.
 - Drops bot commands, and optionally links, words or authors.
+- Group admins can reply `/block` to a message from Nostr to ignore that identity for good, and `/unblock` to undo it. `/unblock name#1a2b` also works.
 
 ## Several bridges
 
@@ -60,7 +61,7 @@ BRIDGE_3=dr5 > -1009876543210
 
 Everything is in `.env`, with an explanation next to each setting: see [.env.example](.env.example). Restart after changing it. Settings can also be passed as options, for example `sh start.sh --max-file-mb 5`, except `AUTO_UPDATE`, `BRIDGE_2` and above, and the two secrets, because other users of the computer could see those.
 
-Keep `secret.key`: the identity of every author comes from it.
+Keep `secret.key`: the identity of every author comes from it. Blocked identities are in `blocked.txt`.
 
 ## Good to know
 
