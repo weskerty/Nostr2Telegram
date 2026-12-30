@@ -300,7 +300,7 @@ func (p *Puente) aNostr(ms []*Msg) {
 			txt = t
 		}
 	}
-	if p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_NOSTR") && reEnlace.MatchString(txt) {
+	if p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_NOSTR") && hayEnlace(txt) {
 		return
 	}
 	if n := p.c.S("SINGLE_NICKNAME"); n != "" {
@@ -479,10 +479,13 @@ func (p *Puente) aTG(u *Union, z string, ev nostr.Event) {
 	d := time.Since(ev.CreatedAt.Time())
 	txt := limpiar(ev.Content)
 	nom := nombre(etiqueta(ev, "n"))
+	if !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && hayEnlace(nom) {
+		nom = nombre(strings.NewReplacer("://", " ", ".", " ").Replace(nom))
+	}
 	link := p.c.media.FindString(txt)
 	esArch := link != "" || etiqueta(ev, "x") != "" && etiqueta(ev, "file-type") != ""
 	if ev.Kind != 20000 || etiqueta(ev, "g") != z || d > 10*time.Minute || d < -10*time.Minute || txt == "" ||
-		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && reEnlace.MatchString(txt) ||
+		reRaro.MatchString(txt) || p.ignorado(nom, txt) || !p.c.B("ALLOW_LINKS_TO_TELEGRAM") && !esArch && hayEnlace(txt) ||
 		p.bloqueado(u.chat, ev.PubKey.Hex(), nom+"#"+ev.PubKey.Hex()[60:]) || !p.admitir(u.chat, ev) {
 		return
 	}
@@ -492,6 +495,9 @@ func (p *Puente) aTG(u *Union, z string, ev nostr.Event) {
 	if m := reCita.FindStringSubmatch(txt); m != nil {
 		cuerpo = m[3]
 		if resp = p.original(u, m[1], m[2]); resp == nil || resp.tg == 0 {
+			if !p.c.B("ALLOW_LINKS_TO_TELEGRAM") {
+				m[1], m[2] = sinEnlaces(m[1]), sinEnlaces(m[2])
+			}
 			cita = "↪ " + cortar(reSufijo.ReplaceAllString(m[1], ""), 24) + ": " + cortar(m[2], 80) + "\n"
 		}
 	}
@@ -512,7 +518,7 @@ func (p *Puente) aTG(u *Union, z string, ev nostr.Event) {
 		if aviso = map[string]string{"image": p.c.T("📎 sent an image", "📎 envió una imagen"), "video": p.c.T("📎 sent a video", "📎 envió un video"), "audio": p.c.T("📎 sent an audio", "📎 envió un audio")}[mt]; aviso == "" {
 			aviso = p.c.T("📎 sent a file", "📎 envió un archivo")
 		}
-		if cuerpo = strings.TrimSpace(reEnlace.ReplaceAllString(cuerpo, "")); !reLetra.MatchString(cuerpo) {
+		if cuerpo = strings.TrimSpace(sinEnlaces(cuerpo)); !reLetra.MatchString(cuerpo) {
 			cuerpo = ""
 		}
 	}

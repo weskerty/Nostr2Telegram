@@ -5,14 +5,17 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 var (
-	reEnlace = regexp.MustCompile(`(?i)https?://[^\s<>]+|www\.[^\s<>]+|\b[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.(?:com|net|org|io|me|gg|app|xyz|info|top|site|online|shop|link|live|tv|co|ru|cn|py|ar|br|bo|es|ly)\b(?:/[^\s<>]*)?`)
-	reCita   = regexp.MustCompile(`^> @([^\n]+?): ([^\n]*\S[^\n]*)\n\s*(\S[\s\S]*)$`)
-	reRaro   = regexp.MustCompile(`(?i)^\s*(\[react:|\[(un)?favorited\]|verify:|bitchat1:|\[bitchat-media:|cashu[ab]|cashu:|lightning:|lnbc|creq|nostr:|v2:)|^\* .+ \*$`)
-	reBot    = regexp.MustCompile(`^((?:\S{1,8} )?[^\n:]{1,40}): `)
-	reSufijo = regexp.MustCompile(`#[0-9a-fA-F]{4}$`)
+	reEnlace  = regexp.MustCompile(`(?i)https?://[^\s<>]+|www\.[^\s<>]+|\b[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.(?:com|net|org|io|me|gg|app|xyz|info|top|site|online|shop|link|live|tv|co|ru|cn|py|ar|br|bo|es|ly)\b(?:/[^\s<>]*)?`)
+	reDominio = regexp.MustCompile(`(?i)[a-z][a-z0-9+.\-]*://[^\s<>]+|[\pL\pN\-]+(?:\.[\pL\pN\-]+)+(?:[/:?#][^\s<>]*)?`)
+	reCita    = regexp.MustCompile(`^> @([^\n]+?): ([^\n]*\S[^\n]*)\n\s*(\S[\s\S]*)$`)
+	reRaro    = regexp.MustCompile(`(?i)^\s*(\[react:|\[(un)?favorited\]|verify:|bitchat1:|\[bitchat-media:|cashu[ab]|cashu:|lightning:|lnbc|creq|nostr:|v2:)|^\* .+ \*$`)
+	reBot     = regexp.MustCompile(`^((?:\S{1,8} )?[^\n:]{1,40}): `)
+	reSufijo  = regexp.MustCompile(`#[0-9a-fA-F]{4}$`)
 )
 
 func limpiar(s string) string {
@@ -61,6 +64,23 @@ func dejarEnlaces(s string, n int, otro string) string {
 		return otro
 	})
 }
+
+func sinEnlaces(s string) string {
+	return reDominio.ReplaceAllStringFunc(s, func(e string) string {
+		if !strings.Contains(e, "://") {
+			d, _, _ := strings.Cut(strings.ToLower(e), "/")
+			if i := strings.IndexAny(d, ":?#"); i >= 0 {
+				d = d[:i]
+			}
+			if _, real := publicsuffix.PublicSuffix(d); !real && !reEnlace.MatchString(e) {
+				return e
+			}
+		}
+		return ""
+	})
+}
+
+func hayEnlace(s string) bool { return sinEnlaces(s) != s }
 
 type Ent struct {
 	Type   string `json:"type"`

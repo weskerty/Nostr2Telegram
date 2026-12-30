@@ -2,13 +2,16 @@ module github.com/weskerty/Nostr2Telegram
 
 go 1.27.5
 
-require fiatjaf.com/nostr v0.0.0-20261224050349-8f05cbee13c1
+require (
+	fiatjaf.com/nostr v0.0.0-20261224050349-8f05cbee13c1
+	github.com/coder/websocket v1.8.13
+	golang.org/x/net v0.65.0
+)
 
 require (
 	github.com/ImVexed/fasturl v0.0.0-20230304231329-4e41488060f3 // indirect
 	github.com/btcsuite/btcd/btcec/v2 v2.3.4 // indirect
 	github.com/btcsuite/btcd/chaincfg/chainhash v1.1.0 // indirect
-	github.com/coder/websocket v1.8.13 // indirect
 	github.com/decred/dcrd/crypto/blake256 v1.1.0 // indirect
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.0 // indirect
 	github.com/josharian/intern v1.0.0 // indirect
